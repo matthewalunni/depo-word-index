@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depo Word Index: page:line word index and condensed transcript</title>
+<style>
+  :root { --ink:#1b1d22; --mute:#666b75; --line:#e2e2e6; --bg:#f6f6f4; --card:#fff; --accent:#1f4e8c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { max-width:1180px; margin:auto; padding:28px 32px 6px; }
+  h1 { margin:0; font-size:26px; letter-spacing:-.01em; }
+  header p { margin:6px 0 0; color:var(--mute); max-width:760px; }
+  main { max-width:1180px; margin:auto; padding:16px 32px 48px; display:grid; grid-template-columns:320px 1fr; gap:24px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  label { display:block; font-size:13px; font-weight:600; margin:14px 0 4px; }
+  label:first-child { margin-top:0; }
+  input[type=text], input[type=number], textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  textarea { height:60px; resize:vertical; }
+  .check { display:flex; gap:8px; align-items:center; font-weight:500; }
+  .hint { font-size:12px; color:var(--mute); margin-top:3px; }
+  button { font:600 15px system-ui, sans-serif; border:0; border-radius:9px; padding:11px 14px; cursor:pointer; }
+  .primary { width:100%; margin-top:18px; background:var(--accent); color:#fff; }
+  .primary:disabled { background:#c5c8ce; cursor:default; }
+  .ghost { background:#fff; color:var(--accent); border:1.5px solid var(--accent); }
+  #drop { border:2px dashed #c9cbd1; border-radius:12px; padding:26px; text-align:center; color:var(--mute); cursor:pointer; background:#fff; }
+  #drop.over { border-color:var(--accent); color:var(--accent); }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .stats { display:flex; gap:22px; flex-wrap:wrap; margin-top:14px; }
+  .stats b { display:block; font-size:19px; }
+  #result { display:none; margin-top:18px; }
+  #filter { max-width:280px; }
+  #entries { columns:3 220px; column-gap:22px; margin-top:12px; font-size:13px; max-height:560px; overflow:auto; padding-right:6px; }
+  .e { break-inside:avoid; margin:0 0 6px; }
+  .e b { font-weight:700; }
+  .e .c { color:var(--mute); font-size:11px; margin-left:3px; }
+  .e .r { color:#333; padding-left:10px; display:block; }
+  .L { break-after:avoid; background:#eef0f3; font-weight:700; padding:2px 6px; margin:10px 0 6px; border-radius:4px; }
+  a.dl { display:inline-block; padding:10px 16px; background:var(--ink); color:#fff; border-radius:9px; text-decoration:none; font-weight:600; }
+  .err { color:#b3261e; font-weight:600; margin-top:10px; }
+  #lic { margin-top:16px; border-top:1px solid var(--line); padding-top:14px; font-size:13px; }
+  #lic.need { background:#fff8e6; border:1px solid #f0d58a; border-radius:10px; padding:12px; }
+  #lic .ok { color:#1d6b3a; font-weight:600; }
+  #lic .row { margin-top:8px; }
+  #lic input { flex:1; min-width:0; }
+  #lic button { padding:8px 12px; font-size:14px; }
+  .buy { color:var(--accent); font-weight:600; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Depo Word Index</h1>
+  <p><a href="index.html">What is this?</a> &middot; Drop a deposition or hearing transcript (PDF or text with numbered lines). Get a page:line word index and a 4-up condensed transcript, ready to deliver. Everything runs in this browser: testimony is never uploaded.</p>
+</header>
+<main>
+  <section class="card" aria-label="Settings">
+    <label for="title">Case caption (header)</label>
+    <input id="title" type="text" placeholder="e.g. Rivera v. Coastline Freight Lines">
+    <label for="witness">Witness / proceeding</label>
+    <input id="witness" type="text" placeholder="e.g. Deposition of Dana Whitfield">
+    <label class="check"><input id="stop" type="checkbox" checked> Leave out noise words (the, and, of...)</label>
+    <label for="extra">Also leave out</label>
+    <textarea id="extra" placeholder="comma-separated, e.g. kessler, pell"></textarea>
+    <label for="first">First page number</label>
+    <input id="first" type="number" placeholder="auto (read from page header)">
+    <div class="hint">Set it if this volume starts mid-transcript, e.g. 151.</div>
+    <label class="check"><input id="condensed" type="checkbox" checked> Include 4-up condensed transcript (PDF input)</label>
+    <button class="primary" id="go" disabled>Build index PDF</button>
+    <div id="msg" class="err" role="alert"></div>
+    <div id="lic"></div>
+  </section>
+  <section>
+    <div id="drop" tabindex="0" role="button">Drop transcript PDF or .txt here, or click to choose<input id="file" type="file" accept=".pdf,.txt,application/pdf,text/plain" hidden></div>
+    <div class="row">
+      <button class="ghost" id="sample">Try sample deposition</button>
+      <span class="hint">Loads a fictional 8-page deposition from this folder.</span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="result" class="card">
+      <div class="row" style="margin-top:0">
+        <a class="dl" id="dl" download>Download index PDF</a>
+        <span id="outInfo" class="hint"></span>
+      </div>
+      <div class="row"><input id="filter" type="text" placeholder="Search the index, e.g. brakes"></div>
+      <div id="entries"></div>
+    </div>
+  </section>
+</main>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="indexer.js"></script>
+<script src="config.js"></script>
+<script src="license.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+const $ = id => document.getElementById(id);
+let src = null; // {name, bytes|null, text|null, pages}
+let index = [];
+const CFG = window.DWI_CONFIG;
+
+$('drop').onclick = () => $('file').click();
+$('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); };
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
+$('file').onchange = e => e.target.files[0] && load(e.target.files[0]);
+$('sample').onclick = async () => {
+  const b = await (await fetch('sample-deposition.pdf')).blob();
+  $('title').value = 'Rivera v. Coastline Freight Lines';
+  $('witness').value = 'Deposition of Dana Whitfield';
+  $('extra').value = 'kessler, pell';
+  await load(new File([b], 'sample-deposition.pdf', { type: 'application/pdf' }));
+  await make();
+};
+['stop', 'extra', 'first'].forEach(id => $(id).onchange = () => src && reindex());
+$('filter').oninput = render;
+$('go').onclick = make;
+
+async function load(file) {
+  $('msg').textContent = ''; $('result').style.display = 'none';
+  try {
+    if (/\.txt$/i.test(file.name) || file.type === 'text/plain') {
+      src = { name: file.name, bytes: null, text: await file.text() };
+    } else {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      src = { name: file.name, bytes, text: null };
+      src.doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    }
+    await reindex();
+    $('go').disabled = false;
+  } catch (e) { $('msg').textContent = 'Could not read that file: ' + e.message; }
+}
+
+async function reindex() {
+  const first = $('first').value ? +$('first').value : null;
+  src.pages = src.doc ? await DepoIndex.pagesFromPdf(src.doc, { firstPage: first })
+                      : DepoIndex.pagesFromText(src.text, { firstPage: first ?? 1 });
+  const lines = src.pages.reduce((n, p) => n + p.lines.length, 0);
+  if (!lines) { $('msg').textContent = 'No numbered lines found. This tool needs a transcript with line numbers (1-25) down the left margin.'; index = []; return; }
+  index = DepoIndex.buildIndex(src.pages, { stopWords: $('stop').checked, extraStop: $('extra').value.split(',').map(s => s.trim()).filter(Boolean) });
+  const pn = src.pages.map(p => p.page);
+  renderLicense();
+  $('stats').innerHTML = `<div><b>${src.pages.length}</b>pages (${pn[0]}-${pn[pn.length - 1]})</div><div><b>${lines}</b>numbered lines</div><div><b>${index.length}</b>index words</div><div><b>${index.reduce((n, e) => n + e.refs.length, 0)}</b>page:line refs</div>`;
+  render();
+}
+
+function render() {
+  const q = $('filter').value.trim().toLowerCase();
+  let html = '', L = '';
+  for (const e of index) {
+    if (q && !e.word.includes(q)) continue;
+    const l = /^[a-z]/.test(e.word) ? e.word[0].toUpperCase() : 'Numbers';
+    if (l !== L) { html += `<div class="L">${l}</div>`; L = l; }
+    html += `<div class="e"><b>${e.word}</b><span class="c">(${e.count})</span><span class="r">${DepoIndex.formatRefs(e.refs)}</span></div>`;
+  }
+  $('entries').innerHTML = html || '<p class="hint">No matches.</p>';
+}
+
+function pageCount() { return src && src.pages ? src.pages.length : 0; }
+
+function renderLicense() {
+  const saved = DwiLicense.store.get(), n = pageCount(), need = n > CFG.freePages && !DwiLicense.allowed(n, CFG, saved);
+  const el = $('lic'); el.className = need ? 'need' : '';
+  if (saved && saved.key) {
+    el.innerHTML = `<span class="ok">Unlimited license active</span>${saved.email ? ' (' + saved.email.replace(/[<>&]/g, '') + ')' : ''}. <a href="#" id="licOut">Remove from this browser</a>`;
+    $('licOut').onclick = e => { e.preventDefault(); DwiLicense.store.clear(); renderLicense(); };
+    return;
+  }
+  const buy = CFG.gumroadUrl ? `<a class="buy" href="${CFG.gumroadUrl}" target="_blank" rel="noopener">Buy unlimited, $39 one-time</a>` : '<span class="buy">Unlimited license: coming soon</span>';
+  el.innerHTML = `${need ? `<b>This transcript has ${n} pages.</b> The free version builds transcripts up to ${CFG.freePages} pages.<br>` : `Free for transcripts up to ${CFG.freePages} pages. `}${buy}
+    <div class="row"><input id="licKey" type="text" placeholder="Paste license key" aria-label="License key"><button class="ghost" id="licGo">Unlock</button></div>
+    <div id="licMsg" class="err"></div>`;
+  $('licGo').onclick = unlock;
+}
+
+async function unlock() {
+  const key = $('licKey').value.trim();
+  if (!key) return;
+  if (!CFG.gumroadProductId) { $('licMsg').textContent = 'Sales open soon: license keys are not active yet.'; return; }
+  $('licGo').disabled = true; $('licMsg').textContent = '';
+  const r = await DwiLicense.verify(CFG.gumroadProductId, key);
+  if (r.ok) { DwiLicense.store.set({ key, email: r.email, productId: CFG.gumroadProductId, at: Date.now() }); renderLicense(); }
+  else { $('licMsg').textContent = r.why; $('licGo').disabled = false; }
+}
+
+async function make() {
+  if (!index.length) return;
+  if (!DwiLicense.allowed(pageCount(), CFG, DwiLicense.store.get())) { renderLicense(); $('lic').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  $('go').disabled = true; $('go').textContent = 'Building...';
+  try {
+    const res = await DepoIndex.buildPdf(index, {
+      srcPdf: src.bytes && $('condensed').checked ? src.bytes : null,
+      title: $('title').value.trim(), witness: $('witness').value.trim(),
+      pageNumbers: src.pages.map(p => p.page),
+    });
+    const a = $('dl'); a.href = URL.createObjectURL(new Blob([res.bytes], { type: 'application/pdf' }));
+    a.download = src.name.replace(/\.(pdf|txt)$/i, '') + '-condensed-word-index.pdf';
+    $('outInfo').textContent = `${res.condensedSheets ? res.condensedSheets + ' condensed + ' : ''}${res.indexSheets} index pages`;
+    $('result').style.display = 'block';
+  } catch (e) { $('msg').textContent = e.message; }
+  $('go').disabled = false; $('go').textContent = 'Build index PDF';
+}
+renderLicense();
+</script>
+</body>
+</html>
